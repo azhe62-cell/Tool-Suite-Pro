@@ -16,6 +16,16 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Artifacts
+
+### `artifacts/my-tools` — My Tools (frontend-only)
+A premium dark-themed browser tools website with three utilities:
+- **QR Code Generator** — uses `qrcode.react`, generates + downloads PNG
+- **Barcode Generator** — uses `jsbarcode` (CODE128 format), generates + downloads PNG
+- **Word Counter** — counts words, characters, sentences + reading time estimate
+
+No backend. All tools run fully in the browser. Served at `/` (preview path).
+
 ## Structure
 
 ```text
