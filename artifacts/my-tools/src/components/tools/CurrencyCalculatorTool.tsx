@@ -1,226 +1,126 @@
-import { useState, useEffect } from "react";
-import { ArrowLeftRight, RefreshCw, AlertCircle, TrendingUp } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeftRight, RefreshCw, AlertCircle } from "lucide-react";
 
-// Major currency list with flags
 const CURRENCIES = [
-  { code: "USD", name: "US Dollar", symbol: "$", flag: "🇺🇸" },
-  { code: "EUR", name: "Euro", symbol: "€", flag: "🇪🇺" },
-  { code: "GBP", name: "British Pound", symbol: "£", flag: "🇬🇧" },
-  { code: "JPY", name: "Japanese Yen", symbol: "¥", flag: "🇯🇵" },
-  { code: "CAD", name: "Canadian Dollar", symbol: "CA$", flag: "🇨🇦" },
-  { code: "AUD", name: "Australian Dollar", symbol: "A$", flag: "🇦🇺" },
-  { code: "CHF", name: "Swiss Franc", symbol: "Fr", flag: "🇨🇭" },
-  { code: "CNY", name: "Chinese Yuan", symbol: "¥", flag: "🇨🇳" },
-  { code: "INR", name: "Indian Rupee", symbol: "₹", flag: "🇮🇳" },
-  { code: "MXN", name: "Mexican Peso", symbol: "MX$", flag: "🇲🇽" },
-  { code: "BRL", name: "Brazilian Real", symbol: "R$", flag: "🇧🇷" },
-  { code: "KRW", name: "South Korean Won", symbol: "₩", flag: "🇰🇷" },
-  { code: "SGD", name: "Singapore Dollar", symbol: "S$", flag: "🇸🇬" },
-  { code: "HKD", name: "Hong Kong Dollar", symbol: "HK$", flag: "🇭🇰" },
-  { code: "SEK", name: "Swedish Krona", symbol: "kr", flag: "🇸🇪" },
-  { code: "NOK", name: "Norwegian Krone", symbol: "kr", flag: "🇳🇴" },
-  { code: "TRY", name: "Turkish Lira", symbol: "₺", flag: "🇹🇷" },
-  { code: "ZAR", name: "South African Rand", symbol: "R", flag: "🇿🇦" },
-  { code: "AED", name: "UAE Dirham", symbol: "د.إ", flag: "🇦🇪" },
-  { code: "SAR", name: "Saudi Riyal", symbol: "﷼", flag: "🇸🇦" },
+  { code: "USD", name: "US Dollar",          flag: "🇺🇸" },
+  { code: "EUR", name: "Euro",               flag: "🇪🇺" },
+  { code: "GBP", name: "British Pound",      flag: "🇬🇧" },
+  { code: "JPY", name: "Japanese Yen",       flag: "🇯🇵" },
+  { code: "CAD", name: "Canadian Dollar",    flag: "🇨🇦" },
+  { code: "AUD", name: "Australian Dollar",  flag: "🇦🇺" },
+  { code: "CHF", name: "Swiss Franc",        flag: "🇨🇭" },
+  { code: "CNY", name: "Chinese Yuan",       flag: "🇨🇳" },
+  { code: "INR", name: "Indian Rupee",       flag: "🇮🇳" },
+  { code: "MXN", name: "Mexican Peso",       flag: "🇲🇽" },
+  { code: "BRL", name: "Brazilian Real",     flag: "🇧🇷" },
+  { code: "KRW", name: "South Korean Won",   flag: "🇰🇷" },
+  { code: "SGD", name: "Singapore Dollar",   flag: "🇸🇬" },
+  { code: "HKD", name: "Hong Kong Dollar",   flag: "🇭🇰" },
+  { code: "SEK", name: "Swedish Krona",      flag: "🇸🇪" },
+  { code: "NOK", name: "Norwegian Krone",    flag: "🇳🇴" },
+  { code: "TRY", name: "Turkish Lira",       flag: "🇹🇷" },
+  { code: "ZAR", name: "South African Rand", flag: "🇿🇦" },
+  { code: "AED", name: "UAE Dirham",         flag: "🇦🇪" },
+  { code: "SAR", name: "Saudi Riyal",        flag: "🇸🇦" },
 ];
 
 export function CurrencyCalculatorTool() {
   const [amount, setAmount] = useState("1");
-  const [fromCurrency, setFromCurrency] = useState("USD");
-  const [toCurrency, setToCurrency] = useState("EUR");
+  const [from, setFrom] = useState("USD");
+  const [to, setTo] = useState("EUR");
   const [result, setResult] = useState<number | null>(null);
   const [rate, setRate] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
 
-  async function fetchRate(from: string, to: string) {
-    setLoading(true);
-    setError("");
-    try {
-      // Uses the free open-source Frankfurter API (no API key required)
-      const res = await fetch(`https://api.frankfurter.app/latest?from=${from}&to=${to}`);
-      if (!res.ok) throw new Error("Failed to fetch rates");
-      const data = await res.json();
-      const fetchedRate = data.rates[to];
-      setRate(fetchedRate);
-      setLastUpdated(data.date);
-      return fetchedRate;
-    } catch {
-      setError("Could not fetch live rates. Please check your connection.");
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleConvert() {
+  async function convert() {
     const num = parseFloat(amount);
-    if (!amount || isNaN(num) || num < 0) {
-      setError("Please enter a valid positive number.");
-      return;
-    }
-    if (fromCurrency === toCurrency) {
-      setResult(num);
-      setRate(1);
-      setLastUpdated(new Date().toISOString().split("T")[0]);
-      return;
-    }
-    const fetchedRate = await fetchRate(fromCurrency, toCurrency);
-    if (fetchedRate) setResult(num * fetchedRate);
+    if (!amount || isNaN(num) || num < 0) { setError("Please enter a valid positive number."); return; }
+    if (from === to) { setResult(num); setRate(1); setLastUpdated(new Date().toISOString().split("T")[0]); return; }
+    setLoading(true); setError("");
+    try {
+      const res = await fetch(`https://api.frankfurter.app/latest?from=${from}&to=${to}`);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      const r = data.rates[to];
+      setRate(r); setResult(num * r); setLastUpdated(data.date);
+    } catch { setError("Could not fetch live rates. Please check your connection."); }
+    finally { setLoading(false); }
   }
 
-  // Swap the two currencies
-  function handleSwap() {
-    setFromCurrency(toCurrency);
-    setToCurrency(fromCurrency);
-    setResult(null);
-    setRate(null);
-  }
+  function swap() { setFrom(to); setTo(from); setResult(null); setRate(null); }
 
-  const fromInfo = CURRENCIES.find((c) => c.code === fromCurrency);
-  const toInfo = CURRENCIES.find((c) => c.code === toCurrency);
+  const toInfo = CURRENCIES.find(c => c.code === to);
+  const fromInfo = CURRENCIES.find(c => c.code === from);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-green-500/15 border border-green-500/25 flex items-center justify-center">
-          <TrendingUp size={20} className="text-green-400" />
-        </div>
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">Currency Calculator</h2>
-          <p className="text-sm text-muted-foreground">Live exchange rates via Frankfurter API</p>
-        </div>
+    <div className="space-y-4">
+      <div className="mb-6">
+        <h2 className="text-xl font-semibold text-foreground mb-1">Currency Calculator</h2>
+        <p className="text-sm text-muted-foreground">Live exchange rates from the Frankfurter API. Supports 20 major currencies.</p>
       </div>
 
-      {/* Input card */}
-      <div className="tool-card rounded-2xl bg-card p-6 space-y-4">
-        {/* Amount input */}
-        <div>
-          <label className="block text-sm font-medium text-foreground mb-2">Amount</label>
+      <div className="pro-card p-5 space-y-4">
+        {/* Amount */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Amount</label>
           <input
-            type="number"
-            value={amount}
-            min="0"
-            onChange={(e) => {
-              setAmount(e.target.value);
-              if (error) setError("");
-            }}
-            onKeyDown={(e) => e.key === "Enter" && handleConvert()}
-            placeholder="Enter amount..."
-            className={`w-full px-4 py-3 rounded-xl bg-background border text-foreground text-sm
-              focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500/60
-              transition-all duration-200 [appearance:textfield]
-              ${error ? "border-destructive/70" : "border-input"}`}
+            type="number" min="0" value={amount}
+            onChange={(e) => { setAmount(e.target.value); if (error) setError(""); }}
+            onKeyDown={(e) => e.key === "Enter" && convert()}
+            placeholder="Enter amount…"
+            className={`pro-input [appearance:textfield] ${error ? "error" : ""}`}
           />
         </div>
 
-        {/* Currency pair selector */}
-        <div className="flex items-center gap-2">
-          {/* From */}
-          <div className="flex-1">
-            <label className="block text-xs text-muted-foreground mb-1.5">From</label>
-            <select
-              value={fromCurrency}
-              onChange={(e) => setFromCurrency(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-background border border-input text-foreground text-sm
-                focus:outline-none focus:ring-2 focus:ring-green-500/50 cursor-pointer"
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.flag} {c.code} — {c.name}
-                </option>
-              ))}
+        {/* Currency pair */}
+        <div className="flex items-end gap-2">
+          <div className="flex-1 space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">From</label>
+            <select value={from} onChange={e => setFrom(e.target.value)} className="pro-input cursor-pointer">
+              {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.flag} {c.code} — {c.name}</option>)}
             </select>
           </div>
-
-          {/* Swap button */}
-          <button
-            onClick={handleSwap}
-            className="mt-5 w-9 h-9 rounded-xl bg-secondary hover:bg-secondary/80 border border-border
-              flex items-center justify-center text-muted-foreground hover:text-foreground
-              active:scale-90 transition-all duration-200 cursor-pointer flex-shrink-0"
-          >
-            <ArrowLeftRight size={15} />
+          <button onClick={swap} className="w-9 h-[38px] rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors cursor-pointer flex-shrink-0 mb-[1px]">
+            <ArrowLeftRight size={14} />
           </button>
-
-          {/* To */}
-          <div className="flex-1">
-            <label className="block text-xs text-muted-foreground mb-1.5">To</label>
-            <select
-              value={toCurrency}
-              onChange={(e) => setToCurrency(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-background border border-input text-foreground text-sm
-                focus:outline-none focus:ring-2 focus:ring-green-500/50 cursor-pointer"
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.flag} {c.code} — {c.name}
-                </option>
-              ))}
+          <div className="flex-1 space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">To</label>
+            <select value={to} onChange={e => setTo(e.target.value)} className="pro-input cursor-pointer">
+              {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.flag} {c.code} — {c.name}</option>)}
             </select>
           </div>
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 text-destructive text-sm animate-in fade-in duration-200">
-            <AlertCircle size={14} />
-            <span>{error}</span>
-          </div>
+          <p className="flex items-center gap-1.5 text-xs text-destructive animate-in fade-in duration-150">
+            <AlertCircle size={12} /> {error}
+          </p>
         )}
 
-        <button
-          onClick={handleConvert}
-          disabled={loading}
-          className="w-full py-3 rounded-xl font-medium text-sm text-white
-            bg-green-600 hover:bg-green-500 disabled:opacity-60 disabled:cursor-not-allowed
-            active:scale-[0.98] transition-all duration-200 cursor-pointer
-            shadow-lg shadow-green-600/20 flex items-center justify-center gap-2"
-        >
-          {loading ? (
-            <>
-              <RefreshCw size={15} className="animate-spin" />
-              Fetching rates...
-            </>
-          ) : (
-            "Convert"
-          )}
+        <button onClick={convert} disabled={loading} className="pro-btn" style={{ background: "hsl(152 70% 38%)", color: "#fff", boxShadow: "0 4px 16px hsl(152 70% 38% / .3)" }}>
+          {loading ? <><RefreshCw size={14} className="animate-spin" /> Fetching rates…</> : "Convert"}
         </button>
       </div>
 
-      {/* Result */}
       {result !== null && !loading && (
-        <div className="tool-card rounded-2xl bg-card p-6 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Result</h3>
-
-          {/* Main conversion result */}
-          <div className="bg-background rounded-xl p-5 border border-border text-center">
-            <p className="text-sm text-muted-foreground mb-1">
-              {parseFloat(amount).toLocaleString()} {fromInfo?.name}
+        <div className="pro-card p-5 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-250">
+          <p className="section-label">Result</p>
+          <div className="bg-background rounded-xl border border-border p-5 text-center">
+            <p className="text-xs text-muted-foreground mb-2">{parseFloat(amount).toLocaleString()} {fromInfo?.name}</p>
+            <p className="text-4xl font-bold text-emerald-400">
+              {result.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
             </p>
-            <p className="text-3xl font-bold text-green-400">
-              {toInfo?.symbol}{result.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
-            </p>
-            <p className="text-sm text-foreground mt-1">{toInfo?.name}</p>
+            <p className="text-sm text-foreground/70 mt-1">{toInfo?.name} ({to})</p>
           </div>
-
-          {/* Exchange rate info */}
           {rate !== null && (
-            <div className="flex items-center justify-between text-sm bg-background rounded-xl px-4 py-3 border border-border">
-              <span className="text-muted-foreground">Exchange rate</span>
-              <span className="text-foreground font-medium">
-                1 {fromCurrency} = {rate.toFixed(6)} {toCurrency}
-              </span>
+            <div className="result-chip">
+              <span className="text-xs text-muted-foreground">Exchange rate</span>
+              <span className="text-xs font-mono text-foreground">1 {from} = {rate.toFixed(6)} {to}</span>
             </div>
           )}
-
-          {lastUpdated && (
-            <p className="text-xs text-center text-muted-foreground/60">
-              Rates as of {lastUpdated}
-            </p>
-          )}
+          {lastUpdated && <p className="text-[11px] text-center text-muted-foreground/50">Rates as of {lastUpdated}</p>}
         </div>
       )}
     </div>

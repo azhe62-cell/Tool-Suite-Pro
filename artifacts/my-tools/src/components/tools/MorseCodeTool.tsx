@@ -1,253 +1,122 @@
 import { useState } from "react";
-import { Radio, Copy, Check, AlertCircle, Volume2 } from "lucide-react";
+import { Copy, Check, AlertCircle, Volume2 } from "lucide-react";
 
-// Complete Morse code lookup table
 const MORSE_MAP: Record<string, string> = {
-  A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.",
-  G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..",
-  M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.",
-  S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-",
-  Y: "-.--", Z: "--..",
-  "0": "-----", "1": ".----", "2": "..---", "3": "...--", "4": "....-",
-  "5": ".....", "6": "-....", "7": "--...", "8": "---..", "9": "----.",
-  ".": ".-.-.-", ",": "--..--", "?": "..--..", "'": ".----.",
-  "!": "-.-.--", "/": "-..-.", "(": "-.--.", ")": "-.--.-",
-  "&": ".-...", ":": "---...", ";": "-.-.-.", "=": "-...-",
-  "+": ".-.-.", "-": "-....-", "_": "..--.-", "\"": ".-..-.",
-  "$": "...-..-", "@": ".--.-.",
+  A:".-",B:"-...",C:"-.-.",D:"-..",E:".",F:"..-.",G:"--.",H:"....",I:"..",J:".---",
+  K:"-.-",L:".-..",M:"--",N:"-.",O:"---",P:".--.",Q:"--.-",R:".-.",S:"...",T:"-",
+  U:"..-",V:"...-",W:".--",X:"-..-",Y:"-.--",Z:"--..",
+  "0":"-----","1":".----","2":"..---","3":"...--","4":"....-","5":".....","6":"-....","7":"--...","8":"---..","9":"----.",
+  ".":".-.-.-",",":"--..--","?":"..--..","'":".----.","!":"-.-.--","/":"-..-.",
+  "(":"-.--.",")":"-.--.-","&":".-...",":":"---...",";":"-.-.-.",
+  "=":"-...-","+":".-.-.","-":"-....-","_":"..--.-","\"":".-..-.","@":".--.-.",
 };
+const REVERSE: Record<string,string> = Object.fromEntries(Object.entries(MORSE_MAP).map(([k,v])=>[v,k]));
 
-// Reverse map for decoding morse back to text
-const REVERSE_MORSE: Record<string, string> = Object.fromEntries(
-  Object.entries(MORSE_MAP).map(([k, v]) => [v, k])
-);
+function textToMorse(t:string){ return t.toUpperCase().split("").map(c=>c===" "?"/":(MORSE_MAP[c]??"?")).join(" "); }
+function morseToText(m:string){ return m.split(" / ").map(w=>w.split(" ").map(c=>REVERSE[c]??"?").join("")).join(" "); }
 
-function textToMorse(text: string): string {
-  return text
-    .toUpperCase()
-    .split("")
-    .map((char) => {
-      if (char === " ") return "/";
-      return MORSE_MAP[char] ?? "?";
-    })
-    .join(" ");
-}
-
-function morseToText(morse: string): string {
-  return morse
-    .split(" / ")
-    .map((word) =>
-      word
-        .split(" ")
-        .map((code) => REVERSE_MORSE[code] ?? "?")
-        .join("")
-    )
-    .join(" ");
-}
-
-// Play the morse code as audio using Web Audio API
-function playMorse(morse: string) {
-  const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-  const dotDuration = 0.08; // seconds per dot
-  let time = ctx.currentTime + 0.1;
-
-  for (const char of morse) {
-    if (char === ".") {
-      // Short beep
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.frequency.value = 600;
-      gain.gain.setValueAtTime(0.5, time);
-      gain.gain.exponentialRampToValueAtTime(0.001, time + dotDuration - 0.01);
-      osc.start(time);
-      osc.stop(time + dotDuration);
-      time += dotDuration * 1.5;
-    } else if (char === "-") {
-      // Long beep (3x dot)
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.frequency.value = 600;
-      gain.gain.setValueAtTime(0.5, time);
-      gain.gain.exponentialRampToValueAtTime(0.001, time + dotDuration * 3 - 0.01);
-      osc.start(time);
-      osc.stop(time + dotDuration * 3);
-      time += dotDuration * 3 + dotDuration * 0.5;
-    } else if (char === " ") {
-      // Space between letters
-      time += dotDuration * 2;
-    } else if (char === "/") {
-      // Space between words
-      time += dotDuration * 4;
+function playMorse(morse:string){
+  const ctx = new (window.AudioContext||(window as any).webkitAudioContext)();
+  const dot = 0.08; let t = ctx.currentTime + .1;
+  for(const c of morse){
+    const dur = c==="."?dot:c==="-"?dot*3:0;
+    if(dur>0){
+      const osc=ctx.createOscillator(), g=ctx.createGain();
+      osc.connect(g); g.connect(ctx.destination);
+      osc.frequency.value=620;
+      g.gain.setValueAtTime(.5,t);
+      g.gain.exponentialRampToValueAtTime(.001,t+dur-.01);
+      osc.start(t); osc.stop(t+dur);
+      t+=dur+(c==="."?dot*.5:dot*.5);
+    } else {
+      t+=c===" "?dot*2:c==="/"?dot*4:0;
     }
   }
 }
 
 export function MorseCodeTool() {
-  const [mode, setMode] = useState<"encode" | "decode">("encode");
+  const [mode, setMode] = useState<"encode"|"decode">("encode");
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
-  function handleConvert() {
-    const trimmed = input.trim();
-    if (!trimmed) {
-      setError(`Please enter ${mode === "encode" ? "text" : "Morse code"} to convert.`);
-      setOutput("");
-      return;
-    }
+  function convert() {
+    const t = input.trim();
+    if (!t) { setError(`Enter ${mode==="encode"?"text":"Morse code"} to convert.`); setOutput(""); return; }
     setError("");
-    if (mode === "encode") {
-      setOutput(textToMorse(trimmed));
-    } else {
-      setOutput(morseToText(trimmed));
-    }
+    setOutput(mode==="encode" ? textToMorse(t) : morseToText(t));
   }
 
-  function handleCopy() {
-    if (!output) return;
-    navigator.clipboard.writeText(output);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
+  function switchMode(m:"encode"|"decode"){ setMode(m); setInput(""); setOutput(""); setError(""); }
 
-  function handlePlay() {
-    if (!output || mode !== "encode") return;
-    playMorse(output);
-  }
-
-  function switchMode(newMode: "encode" | "decode") {
-    setMode(newMode);
-    setInput("");
-    setOutput("");
-    setError("");
-  }
+  function copy(){ navigator.clipboard.writeText(output); setCopied(true); setTimeout(()=>setCopied(false),2000); }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-chart-5/15 border border-chart-5/25 flex items-center justify-center">
-          <Radio size={20} className="text-chart-5" />
-        </div>
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">Morse Code Generator</h2>
-          <p className="text-sm text-muted-foreground">Encode text to Morse or decode Morse to text</p>
-        </div>
+    <div className="space-y-4">
+      <div className="mb-6">
+        <h2 className="text-xl font-semibold text-foreground mb-1">Morse Code Generator</h2>
+        <p className="text-sm text-muted-foreground">Encode text to Morse or decode Morse back to plain text. Play audio to hear the signal.</p>
       </div>
 
       {/* Mode toggle */}
-      <div className="flex gap-1 bg-secondary/50 rounded-xl p-1 border border-border">
-        <button
-          onClick={() => switchMode("encode")}
-          className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer
-            ${mode === "encode"
-              ? "bg-card text-primary shadow-sm border border-primary/30"
-              : "text-muted-foreground hover:text-foreground"
-            }`}
-        >
-          Text → Morse
-        </button>
-        <button
-          onClick={() => switchMode("decode")}
-          className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer
-            ${mode === "decode"
-              ? "bg-card text-primary shadow-sm border border-primary/30"
-              : "text-muted-foreground hover:text-foreground"
-            }`}
-        >
-          Morse → Text
-        </button>
+      <div className="flex gap-1 bg-secondary/40 rounded-xl p-1 border border-border">
+        {(["encode","decode"] as const).map(m=>(
+          <button key={m} onClick={()=>switchMode(m)}
+            className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all duration-150 cursor-pointer
+              ${mode===m ? "bg-card text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground"}`}>
+            {m==="encode"?"Text → Morse":"Morse → Text"}
+          </button>
+        ))}
       </div>
 
-      {/* Input card */}
-      <div className="tool-card rounded-2xl bg-card p-6 space-y-4">
-        <label className="block text-sm font-medium text-foreground">
-          {mode === "encode" ? "Enter text" : "Enter Morse code (use spaces between letters, / between words)"}
-        </label>
-
-        <textarea
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value);
-            if (error) setError("");
-          }}
-          placeholder={
-            mode === "encode"
-              ? "Type anything here..."
-              : "... --- ... / .... . .-.. .-.. ---"
-          }
-          rows={4}
-          className={`w-full px-4 py-3 rounded-xl bg-background border text-foreground text-sm
-            font-${mode === "decode" ? "mono" : "sans"} leading-relaxed
-            focus:outline-none focus:ring-2 focus:ring-chart-5/50 focus:border-chart-5/60
-            transition-all duration-200 resize-none
-            ${error ? "border-destructive/70" : "border-input"}`}
-        />
-
-        {error && (
-          <div className="flex items-center gap-2 text-destructive text-sm animate-in fade-in duration-200">
-            <AlertCircle size={14} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <button
-          onClick={handleConvert}
-          className="w-full py-3 rounded-xl font-medium text-sm text-primary-foreground
-            bg-chart-5 hover:bg-chart-5/85 active:scale-[0.98]
-            transition-all duration-200 cursor-pointer shadow-lg shadow-chart-5/20"
-        >
+      <div className="pro-card p-5 space-y-4">
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            {mode==="encode" ? "Text to encode" : "Morse code (spaces between letters, / between words)"}
+          </label>
+          <textarea
+            value={input}
+            onChange={e=>{ setInput(e.target.value); if(error) setError(""); }}
+            placeholder={mode==="encode"?"Type anything here…":"... --- ... / .... . .-.. .-.. ---"}
+            rows={4}
+            className={`pro-input resize-none leading-relaxed ${mode==="decode"?"font-mono":""} ${error?"error":""}`}
+          />
+          {error && <p className="flex items-center gap-1.5 text-xs text-destructive animate-in fade-in duration-150"><AlertCircle size={12}/>{error}</p>}
+        </div>
+        <button onClick={convert} className="pro-btn pro-btn-primary" style={{ background:"hsl(43 90% 44%)", boxShadow:"0 4px 16px hsl(43 90% 44% / .3)"}}>
           Convert
         </button>
       </div>
 
-      {/* Output */}
       {output && (
-        <div className="tool-card rounded-2xl bg-card p-6 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="pro-card p-5 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-250">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Output</h3>
-            <div className="flex gap-2">
-              {/* Play button only for Morse output */}
-              {mode === "encode" && (
-                <button
-                  onClick={handlePlay}
-                  title="Play as audio"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
-                    bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground
-                    border border-border active:scale-95 transition-all duration-200 cursor-pointer"
-                >
-                  <Volume2 size={13} />
-                  Play
+            <p className="section-label">Output</p>
+            <div className="flex gap-1.5">
+              {mode==="encode" && (
+                <button onClick={()=>playMorse(output)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-secondary border border-border text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                  <Volume2 size={12}/> Play
                 </button>
               )}
-              <button
-                onClick={handleCopy}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
-                  bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground
-                  border border-border active:scale-95 transition-all duration-200 cursor-pointer"
-              >
-                {copied ? <Check size={13} className="text-green-400" /> : <Copy size={13} />}
-                {copied ? "Copied!" : "Copy"}
+              <button onClick={copy}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-secondary border border-border text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
+                {copied?<Check size={12} className="text-emerald-400"/>:<Copy size={12}/>}
+                {copied?"Copied":"Copy"}
               </button>
             </div>
           </div>
 
-          {/* Result text */}
-          <div className="bg-background rounded-xl p-4 border border-border min-h-[80px]">
-            <p className={`text-foreground leading-relaxed break-all ${mode === "encode" ? "font-mono text-lg tracking-widest" : "text-base"}`}>
+          <div className="bg-background rounded-xl border border-border p-4 min-h-[60px]">
+            <p className={`text-foreground leading-relaxed break-all ${mode==="encode"?"font-mono text-base tracking-widest":"text-sm"}`}>
               {output}
             </p>
           </div>
 
-          {/* Quick reference */}
-          {mode === "encode" && (
-            <p className="text-xs text-muted-foreground/60 text-center">
-              · = dot &nbsp;&nbsp; − = dash &nbsp;&nbsp; space = letter gap &nbsp;&nbsp; / = word gap
+          {mode==="encode" && (
+            <p className="text-[11px] text-center text-muted-foreground/50">
+              · = dot &nbsp;·&nbsp; − = dash &nbsp;·&nbsp; space = letter gap &nbsp;·&nbsp; / = word gap
             </p>
           )}
         </div>
